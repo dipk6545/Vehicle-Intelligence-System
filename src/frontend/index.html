@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicle Intelligence System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f7fa;
+      color: #1f2937;
+      margin: 0;
+      padding: 2rem 1rem;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .subtitle {
+      color: #6b7280;
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+    .search-box {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      font-size: 1rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: #2563eb;
+    }
+    button {
+      padding: 0.75rem 1.25rem;
+      font-size: 1rem;
+      font-weight: 600;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #93c5fd;
+      cursor: not-allowed;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 1.25rem;
+      display: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      margin-bottom: 0.75rem;
+    }
+    .answer {
+      white-space: pre-wrap;
+      line-height: 1.55;
+      margin-bottom: 1rem;
+    }
+    .sources {
+      border-top: 1px solid #e5e7eb;
+      padding-top: 0.75rem;
+      font-size: 0.85rem;
+      color: #4b5563;
+    }
+    .source-item {
+      margin-top: 0.4rem;
+      background: #f9fafb;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+    .error {
+      color: #b91c1c;
+      background: #fee2e2;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      display: none;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Vehicle Intelligence System</h1>
+    <p class="subtitle">Ask about vehicle specs, prices, or Royal Enfield manuals.</p>
+
+    <div class="search-box">
+      <input id="queryInput" type="text" placeholder="e.g., What is the engine oil capacity for Royal Enfield Hunter 350?" />
+      <button id="askBtn" onclick="askQuestion()">Ask</button>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+
+    <div id="resultCard" class="card">
+      <div id="routeBadge" class="badge"></div>
+      <div id="answerText" class="answer"></div>
+      <div id="sourcesBox" class="sources"></div>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById("queryInput");
+    const btn = document.getElementById("askBtn");
+    const card = document.getElementById("resultCard");
+    const errorBox = document.getElementById("errorBox");
+    const routeBadge = document.getElementById("routeBadge");
+    const answerText = document.getElementById("answerText");
+    const sourcesBox = document.getElementById("sourcesBox");
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") askQuestion();
+    });
+
+    async function askQuestion() {
+      const query = input.value.trim();
+      if (!query) return;
+
+      btn.disabled = true;
+      btn.textContent = "Thinking...";
+      errorBox.style.display = "none";
+      card.style.display = "none";
+
+      try {
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || data.detail || "Request failed");
+        }
+
+        routeBadge.textContent = data.route;
+        answerText.textContent = data.answer;
+
+        sourcesBox.innerHTML = "";
+        if (data.sources && data.sources.length > 0) {
+          const title = document.createElement("strong");
+          title.textContent = "Sources:";
+          sourcesBox.appendChild(title);
+
+          data.sources.forEach((src) => {
+            const div = document.createElement("div");
+            div.className = "source-item";
+            if (src.manual_name) {
+              const pages = (src.pages && src.pages.length) ? `Pages: ${src.pages.join(", ")}` : "Pages: N/A";
+              div.textContent = `${src.manual_name} | ${src.section || ""} | ${pages}`;
+            } else if (src.sql) {
+              div.textContent = `SQL: ${src.sql}`;
+            } else {
+              div.textContent = JSON.stringify(src);
+            }
+            sourcesBox.appendChild(div);
+          });
+        }
+
+        card.style.display = "block";
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ask";
+      }
+    }
+  </script>
+</body>
+</html>
